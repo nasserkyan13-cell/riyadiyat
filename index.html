@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>رياضيات</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,Arial}body{margin:0;background:#8e6bbf;color:#fff;text-align:center}
+h1{margin:18px 0 4px}.sub{opacity:.9;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:16px;max-width:560px;margin:auto}
+button{border:0;border-radius:18px;padding:18px 10px;font-size:20px;font-weight:700;cursor:pointer;background:#fff;color:#5b3a8e;box-shadow:0 4px 0 #0003}
+button:active{transform:translateY(2px)}button:disabled{opacity:.45}
+.big{width:90%;max-width:520px;margin:8px auto;display:block}
+.lesson{background:#b79ae0}.done{background:#7ed491;color:#123}.locked{background:#6d5596;color:#ddd}
+.card{background:#ffffff22;border-radius:20px;padding:18px;margin:16px auto;max-width:560px;width:92%}
+.q{font-size:42px;font-weight:800;margin:22px 0;direction:ltr}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input,select{padding:13px;border-radius:12px;border:0;font-size:18px;width:90%;max-width:420px;margin:6px}
+label{display:block;margin:8px}.small{font-size:15px;opacity:.95}
+.cert{background:#fff;color:#333;border:8px double #b8860b;border-radius:12px;padding:28px;margin:16px}
+</style></head><body>
+<div id="app"></div>
+<script>
+let S={name:'',prog:{},mistakes:{},total:{}};try{S=JSON.parse(localStorage.getItem('mathKayan'))||S}catch(e){}
+let curGrade=1,curLesson=1,selLevel=1,selOp='',qs=[],idx=0,score=0,timer=null,left=0,mode='lesson',players=[],pIdx=0,results=[];
+const app=document.getElementById('app');
+const gradeNames=['','الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
+function save(){try{localStorage.setItem('mathKayan',JSON.stringify(S))}catch(e){}}
+function rnd(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function shuffle(a){return a.sort(()=>Math.random()-.5)}
+function opsFor(g){if(g<=2)return['+','-'];if(g==3)return['+','-','×'];return['+','-','×','÷']}
+function makeQ(g,level,chosen){
+ let ops=chosen&&chosen.length?chosen:opsFor(g),op=ops[rnd(0,ops.length-1)],a,b,ans,text;
+ let diff=level||rnd(1,4),max=[10,50,200,1000][diff-1];
+ if(g>=6&&g<=9&&Math.random()<.45){
+   let d=rnd(2,12),n1=rnd(1,d+5),n2=rnd(1,d+5);
+   if(op=='+'){ans=(n1+n2)+'/'+d;text=n1+'/'+d+' + '+n2+'/'+d}
+   else if(op=='-'){if(n1<n2)[n1,n2]=[n2,n1];ans=(n1-n2)+'/'+d;text=n1+'/'+d+' - '+n2+'/'+d}
+   else if(op=='×'){let d2=rnd(2,9),n3=rnd(1,9);ans=(n1*n3)+'/'+(d*d2);text=n1+'/'+d+' × '+n3+'/'+d2}
+   else{let d2=rnd(2,9),n3=rnd(1,9);ans=(n1*d2)+'/'+(d*n3);text=n1+'/'+d+' ÷ '+n3+'/'+d2}
+   return finish(text,ans,true);
+ }
+ if(g>=9&&Math.random()<.35){a=rnd(2,20);b=rnd(2,20);let c=rnd(2,10);
+   if(g>=10&&Math.random()<.5){ans=(a-b)*c;text='('+a+' - '+b+') × '+c}
+   else{ans=(a+b)*c;text='('+a+' + '+b+') × '+c}
+   return finish(text,ans);
+ }
+ if(g>=10&&Math.random()<.4){a=rnd(-50,50);b=rnd(-50,50);ans=op=='-'?a-b:op=='×'?a*rnd(-9,9):a+b;
+   text=op=='×'?a+' × '+(ans/a||0):a+' '+op+' ('+b+')'; if(op=='÷'){b=rnd(2,12);ans=a;text=(a*b)+' ÷ '+b} return finish(text,ans);
+ }
+ if(g<=3&&Math.random()<.25){let n=rnd(11,999),place=['الآحاد','العشرات','المئات'][rnd(0,n>99?2:1)];
+   ans=place=='الآحاد'?n%10:place=='العشرات'?Math.floor(n/10)%10:Math.floor(n/100);
+   return finish('ما رقم '+place+' في '+n+' ؟',ans);
+ }
+ if(op=='+'){a=rnd(1,max);b=rnd(1,max);ans=a+b}
+ if(op=='-'){a=rnd(1,max);b=rnd(1,a);ans=a-b}
+ if(op=='×'){a=rnd(2,g>=7?999:12);b=rnd(2,g>=7?99:12);ans=a*b}
+ if(op=='÷'){b=rnd(2,g>=7?999:12);ans=rnd(2,g>=7?999:12);a=b*ans}
+ return finish(a+' '+op+' '+b,ans);
+}
+function finish(text,ans,frac){
+ let opts=[ans];
+ while(opts.length<4){let v=frac?(rnd(0,20)+'/'+rnd(2,12)):ans+rnd(-10,10);if(v!==ans&&!opts.includes(v))opts.push(v)}
+ return{text,ans,opts:shuffle(opts)};
+}
+function home(){window.scrollTo(0,0);
+ clearInterval(timer);
+ app.innerHTML='<h1>رياضيات</h1><div class="sub">اختراع كيان</div>'+
+ (S.name?'<div>أهلاً '+S.name+'</div>':'<input id="nm" placeholder="اكتب اسمك"><button class="big" onclick="setName()">ابدأ</button>')+
+ '<div class="grid">'+Array.from({length:12},(_,i)=>'<button onclick="openGrade('+(i+1)+')">الصف '+gradeNames[i+1]+'</button>').join('')+'</div>'+
+ '<button class="big" onclick="challengeSetup()">تحدي لاعبين على نفس الجوال</button>';
+}
+function setName(){S.name=document.getElementById('nm').value.trim()||'طالب';save();home()}
+function openGrade(g){window.scrollTo(0,0);curGrade=g;let done=S.prog[g]||0;
+ app.innerHTML='<h1>الصف '+gradeNames[g]+'</h1><div class="sub">اختر المستوى والعملية، وخلّص الدرس عشان ينفتح اللي بعده</div><div class="grid">'+['سهل','متوسط','صعب','خبير'].map((n,i)=>'<button style="'+(selLevel==i+1?'background:#ffd54f':'')+'" onclick="selLevel='+(i+1)+';openGrade(curGrade)">'+n+'</button>').join('')+'</div><div class="grid">'+opsFor(g).map(o=>'<button style="'+(selOp==o?'background:#ffd54f':'')+'" onclick="selOp=\''+o+'\';openGrade(curGrade)">'+({'+':'جمع +','-':'طرح -','×':'ضرب ×','÷':'قسمة ÷'}[o])+'</button>').join('')+'<button style="'+(!selOp?'background:#ffd54f':'')+'" onclick="selOp=\'\';openGrade(curGrade)">الكل مختلط</button></div>
