@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><style>
+@font-face {
+  font-family: "Optimistic";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/OptimisticAI_VF_Optimized.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Optimistic Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/OptimisticMono_W_TextRegular.woff2") format("woff2");
+}
+:where(html) {
+  font-family: "Optimistic", system-ui, sans-serif;
+}
+:where(code, pre, kbd, samp) {
+  font-family: "Optimistic Mono", ui-monospace, monospace;
+}
+</style><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>رياضيات</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,Arial}body{margin:0;background:#8e6bbf;color:#fff;text-align:center}
+h1{margin:18px 0 4px}.sub{opacity:.9;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:16px;max-width:560px;margin:auto}
+button{border:0;border-radius:18px;padding:18px 10px;font-size:20px;font-weight:700;cursor:pointer;background:#fff;color:#5b3a8e;box-shadow:0 4px 0 #0003}
+button:active{transform:translateY(2px)}button:disabled{opacity:.45}
+.big{width:90%;max-width:520px;margin:8px auto;display:block}
+.lesson{background:#b79ae0}.done{background:#7ed491;color:#123}.locked{background:#6d5596;color:#ddd}
+.card{background:#ffffff22;border-radius:20px;padding:18px;margin:16px auto;max-width:560px;width:92%}
+.q{font-size:42px;font-weight:800;margin:22px 0;direction:ltr}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input,select{padding:13px;border-radius:12px;border:0;font-size:18px;width:90%;max-width:420px;margin:6px}
+label{display:block;margin:8px}.small{font-size:15px;opacity:.95}
+.cert{background:#fff;color:#333;border:8px double #b8860b;border-radius:12px;padding:28px;margin:16px}
+</style></head><body>
+<div id="app"></div>
+<script>
+let S={name:'',prog:{},mistakes:{},total:{}};try{S=JSON.parse(localStorage.getItem('mathKayan'))||S}catch(e){}
+let curGrade=1,curLesson=1,selLevel=1,selOp='',qs=[],idx=0,score=0,timer=null,left=0,mode='lesson',players=[],pIdx=0,results=[];
+const app=document.getElementById('app');
+const gradeNames=['','الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
+function save(){try{localStorage.setItem('mathKayan',JSON.stringify(S))}catch(e){}}
+function rnd(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function shuffle(a){return a.sort(()=>Math.random()-.5)}
+function opsFor(g){if(g<=2)return['+','-'];if(g==3)return['+','-','×'];return['+','-','×','÷']}
+function makeQ(g,level,chosen){
+ let ops=chosen&&chosen.length?chosen:opsFor(g),op=ops[rnd(0,ops.length-1)],a,b,ans,text;
+ let diff=level||rnd(1,4),max=[10,50,200,1000][diff-1];
+ if(g>=6&&g<=9&&Math.random()<.45){ // fractions
+   let d=rnd(2,12),n1=rnd(1,d+5),n2=rnd(1,d+5);
+   if(op=='+'){ans=(n1+n2)+'/'+d;text=n1+'/'+d+' + '+n2+'/'+d}
+   else if(op=='-'){if(n1<n2)[n1,n2]=[n2,n1];ans=(n1-n2)+'/'+d;text=n1+'/'+d+' - '+n2+'/'+d}
+   else if(op=='×'){let d2=rnd(2,9),n3=rnd(1,9);ans=(n1*n3)+'/'+(d*d2);text=n1+'/'+d+' × '+n3+'/'+d2}
+   else{let d2=rnd(2,9),n3=rnd(1,9);ans=(n1*d2)+'/'+(d*n3);text=n1+'/'+d+' ÷ '+n3+'/'+d2}
+   return finish(text,ans,true);
+ }
+ if(g>=9&&Math.random()<.35){a=rnd(2,20);b=rnd(2,20);let c=rnd(2,10);
+   if(g>=10&&Math.random()<.5){ans=(a-b)*c;text='('+a+' - '+b+') × '+c}
+   else{ans=(a+b)*c;text='('+a+' + '+b+') × '+c}
+   return finish(text,ans);
+ }
+ if(g>=10&&Math.random()<.4){a=rnd(-50,50);b=rnd(-50,50);ans=op=='-'?a-b:op=='×'?a*rnd(-9,9):a+b;
+   text=op=='×'?a+' × '+(ans/a||0):a+' '+op+' ('+b+')'; if(op=='÷'){b=rnd(2,12);ans=a;text=(a*b)+' ÷ '+b} return finish(text,ans);
+ }
+ if(g<=3&&Math.random()<.25){let n=rnd(11,999),place=['الآحاد','العشرات','المئات'][rnd(0,n>99?2:1)];
+   ans=place=='الآحاد'?n%10:place=='العشرات'?Math.floor(n/10)%10:Math.floor(n/100);
+   return finish('ما رقم '+place+' في '+n+' ؟',ans);
+ }
+ if(op=='+'){a=rnd(1,max);b=rnd(1,max);ans=a+b}
+ if(op=='-'){a=rnd(1,max);b=rnd(1,a);ans=a-b}
+ if(op=='×'){a=rnd(2,g>=7?999:12);b=rnd(2,g>=7?99:12);ans=a*b}
+ if(op=='÷'){b=rnd(2,g>=7?999:12);ans=rnd(2,g>=7?999:12);a=b*ans}
+ return finish(a+' '+op+' '+b,ans);
+}
+function finish(text,ans,frac){
+ let opts=[ans];
+ while(opts.length<4){let v=frac?(rnd(0,20)+'/'+rnd(2,12)):ans+rnd(-10,10);if(v!==ans&&!opts.includes(v)&&v>=0)opts.push(v)}
+ return{text,ans,opts:shuffle(opts)};
+}
+function home(){
+ clearInterval(timer);
+ app.innerHTML='<h1>رياضيات</h1><div class="sub">اختراع كيان</div>'+
+ (S.name?'<div>أهلاً '+S.name+'</div>':'<input id="nm" placeholder="اكتب اسمك"><button class="big" onclick="setName()">ابدأ</button>')+
+ '<div class="grid">'+Array.from({length:12},(_,i)=>'<button onclick="openGrade('+(i+1)+')">الصف '+gradeNames[i+1]+'</button>').join('')+'</div>'+
+ '<button class="big" onclick="challengeSetup()">تحدي لاعبين على نفس الجوال</button>';
+}
+function setName(){S.name=document.getElementById('nm').value.trim()||'طالب';save();home()}
+function openGrade(g){curGrade=g;let done=S.prog[g]||0;
+ app.innerHTML='<h1>الصف '+gradeNames[g]+'</h1><div class="sub">اختر المستوى والعملية، وخلّص الدرس عشان ينفتح اللي بعده</div><div class="grid">'+['سهل','متوسط','صعب','خبير'].map((n,i)=>'<button style="'+(selLevel==i+1?'background:#ffd54f':'')+'" onclick="selLevel='+(i+1)+';openGrade(curGrade)">'+n+'</button>').join('')+'</div><div class="grid">'+opsFor(g).map(o=>'<button style="'+(selOp==o?'background:#ffd54f':'')+'" onclick="selOp=\''+o+'\';openGrade(curGrade)">'+({'+':'جمع +','-':'طرح -','×':'ضرب ×','÷':'قسمة ÷'}[o])+'</button>').join('')+'<button style="'+(!selOp?'background:#ffd54f':'')+'" onclick="selOp=\'\';openGrade(curGrade)">الكل مختلط</button></div><div class="grid" style="background:#a98bd4;border-radius:20px">'+
+ Array.from({length:25},(_,i)=>{let n=i+1,st=n<=done?'done':n==done+1?'lesson':'locked';
+ return '<button class="'+st+'" '+(n>done+1?'disabled':'')+' onclick="startLesson('+n+')">الدرس '+n+(n<=done?' ✓':n>done+1?' 🔒':'')+'</button>'}).join('')+
+ '</div>'+(done>=25?'<button class="big" onclick="cert()">شوف شهادتك</button>':'')+'<button class="big" onclick="home()">رجوع</button>';
+}
+function intro(g){if(g==6)return'شرح بسيط: بجمع الكسور المقام بيضل زي ما هو، وبنجمع البسط بس. مثال: 1/5 + 2/5 = 3/5';
+ if(g>=10)return'شرح بسيط: سالب × سالب = موجب، وسالب × موجب = سالب.';
+ if(g==9)return'شرح بسيط: بنحل اللي بين القوسين أول، بعدين الباقي.';
+ if(g<=3)return'شرح بسيط: الآحاد آخر رقم، العشرات اللي قبله، والمئات اللي قبله.';
+ return'ركّز، وجاوب على مهلك. كل غلطة بتتسجل بالشهادة.'}
+function startLesson(n){curLesson=n;mode='lesson';qs=Array.from({length:30},()=>makeQ(curGrade,selLevel,selOp?[selOp]:null));idx=0;score=0;left=20*60;
+ app.innerHTML='<div class="card"><h2>الدرس '+n+'</h2><p>'+intro(curGrade)+'</p><p class="small">30 سؤال، 15 دقيقة + 5 إضافي. إذا طلعت ورجعت بتكمل من وين وقفت.</p><button class="big" onclick="showQ();startTimer()">ابدأ الدرس</button></div>';
+}
+function startTimer(){clearInterval(timer);timer=setInterval(()=>{left--;let e=document.getElementById('tm');if(e)e.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+ if(left==5*60)alert('بدأ الوقت الإضافي: 5 دقائق');if(left<=0){clearInterval(timer);finishRun()}},1000)}
+function showQ(){if(idx>=qs.length)return finishRun();let q=qs[idx];
+ app.innerHTML='<div class="card"><div>السؤال '+(idx+1)+' من '+qs.length+' &nbsp; ⏱ <span id="tm"></span></div><div class="q">'+q.text+'</div><div class="opts">'+
+ q.opts.map(o=>'<button onclick="answer(\''+o+'\')">'+o+'</button>').join('')+'</div></div>';
+}
+function answer(o){let q=qs[idx],ok=String(o)==String(q.ans);
+ if(ok)score++;
+ if(mode=='lesson'){S.total[curGrade]=(S.total[curGrade]||0)+1;if(!ok)S.mistakes[curGrade]=(S.mistakes[curGrade]||0)+1;save();
+   app.innerHTML='<div class="card"><h2>'+(ok?'أحسنت! 🎉':'راجع، المرة الجاية بتكون أحسن')+'</h2>'+(ok?'':'<p>الجواب الصح: '+q.ans+'</p>')+'<button class="big" onclick="idx++;showQ()">التالي</button></div>';
+ }else{idx++;showQ()}
+}
+function finishRun(){clearInterval(timer);
+ if(mode=='challenge'){results.push(score);
+   if(pIdx==0){pIdx=1;idx=0;score=0;left=5*60;alert('دور '+players[1]);qs=window.chQs;showQ();startTimer();return}
+   app.innerHTML='<div class="card"><h2>نتيجة التحدي</h2><p>'+players[0]+': '+results[0]+' من '+qs.length+'، أحسنت!</p><p>'+players[1]+': '+results[1]+' من '+qs.length+'، راجع والمرة الجاية بتكون أحسن</p><button class="big" onclick="home()">رجوع</button></div>';return}
+ let un=qs.length-idx;if(un>0){S.total[curGrade]=(S.total[curGrade]||0)+un;S.mistakes[curGrade]=(S.mistakes[curGrade]||0)+un}
+ if(curLesson>(S.prog[curGrade]||0))S.prog[curGrade]=curLesson;save();
+ app.innerHTML='<div class="card"><h2>خلص الدرس '+curLesson+'</h2><p>جبت '+score+' من '+qs.length+'</p><button class="big" onclick="openGrade(curGrade)">ارجع للدروس</button></div>';
+}
+function cert(){let t=S.total[curGrade]||1,m=S.mistakes[curGrade]||0,p=Math.max(0,Math.round((t-m)/t*100));
+ let app2=p>=90?'ممتاز':p>=80?'جيد جداً':p>=70?'جيد':p>=50?'مقبول':'راجع وحاول من جديد';
+ app.innerHTML='<div class="cert"><h2>شهادة إتمام</h2><p>تشهد لعبة رياضيات بأن</p><h1>'+(S.name||'طالب')+'</h1><p>أتمّ الصف '+gradeNames[curGrade]+' كاملاً، 25 درساً</p><h2>'+p+' من 100</h2><p>التقدير: '+app2+'</p><p>اختراع كيان</p></div><button class="big" onclick="home()">رجوع</button>';
+}
+function challengeSetup(){
+ app.innerHTML='<div class="card"><h2>تحدي لاعبين</h2><input id="p1" placeholder="اسم اللاعب الأول"><input id="p2" placeholder="اسم اللاعب الثاني">'+
+ '<label>الصف <select id="cg">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'">'+gradeNames[i+1]+'</option>').join('')+'</select></label>'+
+ ['+','-','×','÷'].map(o=>'<label><input type="checkbox" class="cop" value="'+o+'" checked style="width:auto"> '+o+'</label>').join('')+
+ '<p class="small">مختلط سهل ومتوسط وصعب وخبير، 5 دقائق لكل واحد، وما بنقول صح ولا غلط إلا بالآخر.</p><button class="big" onclick="startChallenge()">ابدأ التحدي</button><button class="big" onclick="home()">رجوع</button></div>';
+}
+function startChallenge(){players=[document.getElementById('p1').value||'الأول',document.getElementById('p2').value||'الثاني'];
+ let g=+document.getElementById('cg').value,chosen=[...document.querySelectorAll('.cop:checked')].map(e=>e.value);
+ mode='challenge';pIdx=0;results=[];idx=0;score=0;left=5*60;
+ window.chQs=Array.from({length:10},(_,i)=>makeQ(g,(i%4)+1,chosen));qs=window.chQs;
+ alert('دور '+players[0]);showQ();startTimer();
+}
+home();
+</script><script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){if(navigator.userActivation&&navigator.userActivation.isActive)parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script></body></html>
